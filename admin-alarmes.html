@@ -252,11 +252,11 @@
         <div class="row-2">
           <div class="field">
             <label for="supabaseUrl">Supabase URL</label>
-            <input id="supabaseUrl" type="url" placeholder="https://xxxx.supabase.co" />
+            <input id="supabaseUrl" type="url" placeholder="https://xxxx.supabase.co" autocomplete="off" />
           </div>
           <div class="field">
             <label for="supabaseKey">Supabase Anon Key</label>
-            <input id="supabaseKey" type="password" placeholder="chave pública anon" />
+            <input id="supabaseKey" type="password" placeholder="chave pública anon" autocomplete="off" />
           </div>
         </div>
 
@@ -310,6 +310,7 @@
         <div class="btn-row">
           <button class="btn-primary" id="btnSalvar" type="button">Salvar Alarme do Dia</button>
           <button class="btn-secondary" id="btnCopiarJson" type="button">Copiar JSON</button>
+          <button class="btn-secondary" id="btnLimparChaves" type="button">Limpar chaves</button>
         </div>
 
         <div class="status" id="statusMsg"></div>
@@ -336,6 +337,8 @@
 
   <script>
     const HORARIOS_PADRAO = ['09:30', '15:00', '18:30'];
+    const STORAGE_URL_KEY = 'renascer_alarmes_supabase_url';
+    const STORAGE_ANON_KEY = 'renascer_alarmes_supabase_anon_key';
 
     const ids = [
       'supabaseUrl', 'supabaseKey', 'campanhaNome', 'dataAlarme',
@@ -345,6 +348,30 @@
 
     const el = Object.fromEntries(ids.map(id => [id, document.getElementById(id)]));
     const statusMsg = document.getElementById('statusMsg');
+
+    function carregarChavesSalvas() {
+      const savedUrl = localStorage.getItem(STORAGE_URL_KEY);
+      const savedKey = localStorage.getItem(STORAGE_ANON_KEY);
+
+      if (savedUrl) el.supabaseUrl.value = savedUrl;
+      if (savedKey) el.supabaseKey.value = savedKey;
+
+      if (savedUrl && savedKey) {
+        statusMsg.style.color = '#9eb6cf';
+        statusMsg.textContent = 'Chaves do Supabase carregadas automaticamente deste navegador.';
+      }
+    }
+
+    function salvarChaves() {
+      const url = el.supabaseUrl.value.trim().replace(/\/+$/, '');
+      const key = el.supabaseKey.value.trim();
+
+      if (url) localStorage.setItem(STORAGE_URL_KEY, url);
+      else localStorage.removeItem(STORAGE_URL_KEY);
+
+      if (key) localStorage.setItem(STORAGE_ANON_KEY, key);
+      else localStorage.removeItem(STORAGE_ANON_KEY);
+    }
 
     function montarPayload() {
       return {
@@ -374,8 +401,21 @@
       badges.innerHTML = p.horarios.map(h => `<span class="badge">Sugestão ${h}</span>`).join('');
     }
 
+    el.supabaseUrl.addEventListener('input', salvarChaves);
+    el.supabaseKey.addEventListener('input', salvarChaves);
+
     ids.forEach(id => el[id].addEventListener('input', atualizarPrevia));
+    carregarChavesSalvas();
     atualizarPrevia();
+
+    document.getElementById('btnLimparChaves').addEventListener('click', () => {
+      localStorage.removeItem(STORAGE_URL_KEY);
+      localStorage.removeItem(STORAGE_ANON_KEY);
+      el.supabaseUrl.value = '';
+      el.supabaseKey.value = '';
+      statusMsg.style.color = '#ffd43b';
+      statusMsg.textContent = 'Chaves removidas deste navegador.';
+    });
 
     document.getElementById('btnCopiarJson').addEventListener('click', async () => {
       const json = JSON.stringify(montarPayload(), null, 2);
@@ -385,6 +425,7 @@
     });
 
     document.getElementById('btnSalvar').addEventListener('click', async () => {
+      salvarChaves();
       const url = el.supabaseUrl.value.trim().replace(/\/+$/, '');
       const key = el.supabaseKey.value.trim();
       const p = montarPayload();

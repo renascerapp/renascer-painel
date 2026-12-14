@@ -106,16 +106,20 @@
       resize: vertical;
     }
 
-    .row-3 {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
-    }
-
     .row-2 {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 10px;
+    }
+
+    .info-note {
+      font-size: 0.84rem;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-top: 6px;
     }
 
     .btn-row {
@@ -238,7 +242,7 @@
     <div class="brand-header">
       <div class="logo">Renascer</div>
       <h1>Painel do Colaborador · Alarmes de Oração</h1>
-      <p>Cadastre a leitura bíblica e a oração diária (3 alarmes por dia com o mesmo conteúdo)</p>
+      <p>Cadastre a leitura bíblica e a oração diária (3 alarmes por dia; horários definidos pelo usuário no app)</p>
     </div>
 
     <div class="grid-layout">
@@ -263,18 +267,18 @@
           </div>
           <div class="field">
             <label for="dataAlarme">Data do Alarme</label>
-            <input id="dataAlarme" type="date" value="2026-12-10" />
+            <input id="dataAlarme" type="date" value="2026-12-15" />
           </div>
         </div>
 
         <div class="row-2">
           <div class="field">
             <label for="diaRotulo">Rótulo do Dia (topo esquerdo)</label>
-            <input id="diaRotulo" type="text" value="QUINTA 10 DEZ" />
+            <input id="diaRotulo" type="text" value="TERÇA 15 DEZ" />
           </div>
           <div class="field">
             <label for="etapaRotulo">Etapa / Tag (topo direito)</label>
-            <input id="etapaRotulo" type="text" value="ENCERRAMENTO" />
+            <input id="etapaRotulo" type="text" value="CAMPANHA" />
           </div>
         </div>
 
@@ -299,17 +303,12 @@
           </div>
         </div>
 
-        <div class="field">
-          <label>3 Horários do Alarme no Dia (mesma oração nos 3 horários)</label>
-          <div class="row-3">
-            <input id="hora1" type="time" value="06:00" />
-            <input id="hora2" type="time" value="12:00" />
-            <input id="hora3" type="time" value="18:00" />
-          </div>
+        <div class="info-note">
+          Sugestão padrão enviada ao app: <strong>09:30</strong>, <strong>15:00</strong> e <strong>18:30</strong> (a mesma oração nos 3 horários). Cada usuário poderá personalizar esses 3 horários diretamente no próprio telefone.
         </div>
 
         <div class="btn-row">
-          <button class="btn-primary" id="btnSalvar" type="button">Salvar Alarme do Dia (3x)</button>
+          <button class="btn-primary" id="btnSalvar" type="button">Salvar Alarme do Dia</button>
           <button class="btn-secondary" id="btnCopiarJson" type="button">Copiar JSON</button>
         </div>
 
@@ -320,8 +319,8 @@
         <h2>Prévia no Estilo da Campanha</h2>
         <div class="preview-card">
           <div class="preview-top">
-            <span id="prevDia">QUINTA 10 DEZ</span>
-            <span id="prevEtapa">ENCERRAMENTO</span>
+            <span id="prevDia">TERÇA 15 DEZ</span>
+            <span id="prevEtapa">CAMPANHA</span>
           </div>
           <div class="tema-banner" id="prevTema">A VITÓRIA CONTRA A ESCASSEZ</div>
           <div class="oracao-box">
@@ -336,17 +335,18 @@
   </div>
 
   <script>
+    const HORARIOS_PADRAO = ['09:30', '15:00', '18:30'];
+
     const ids = [
       'supabaseUrl', 'supabaseKey', 'campanhaNome', 'dataAlarme',
       'diaRotulo', 'etapaRotulo', 'temaDia', 'oracaoTexto',
-      'refBiblica', 'textoBiblico', 'hora1', 'hora2', 'hora3'
+      'refBiblica', 'textoBiblico'
     ];
 
     const el = Object.fromEntries(ids.map(id => [id, document.getElementById(id)]));
     const statusMsg = document.getElementById('statusMsg');
 
     function montarPayload() {
-      const horarios = [el.hora1.value, el.hora2.value, el.hora3.value].filter(Boolean);
       return {
         campanha: el.campanhaNome.value.trim(),
         data_referencia: el.dataAlarme.value,
@@ -356,8 +356,8 @@
         oracao: el.oracaoTexto.value.trim(),
         referencia_biblica: el.refBiblica.value.trim(),
         texto_biblico: el.textoBiblico.value.trim(),
-        horarios,
-        total_alarmes_dia: horarios.length
+        horarios: [...HORARIOS_PADRAO],
+        total_alarmes_dia: HORARIOS_PADRAO.length
       };
     }
 
@@ -371,7 +371,7 @@
       document.getElementById('prevCampanha').textContent = p.campanha || 'Campanha';
 
       const badges = document.getElementById('prevHorarios');
-      badges.innerHTML = p.horarios.map(h => `<span class="badge">Alarme ${h}</span>`).join('');
+      badges.innerHTML = p.horarios.map(h => `<span class="badge">Sugestão ${h}</span>`).join('');
     }
 
     ids.forEach(id => el[id].addEventListener('input', atualizarPrevia));
@@ -380,6 +380,7 @@
     document.getElementById('btnCopiarJson').addEventListener('click', async () => {
       const json = JSON.stringify(montarPayload(), null, 2);
       await navigator.clipboard.writeText(json);
+      statusMsg.style.color = '#8ce99a';
       statusMsg.textContent = 'JSON copiado para a área de transferência.';
     });
 
@@ -388,9 +389,9 @@
       const key = el.supabaseKey.value.trim();
       const p = montarPayload();
 
-      if (!p.data_referencia || !p.oracao || p.horarios.length === 0) {
+      if (!p.data_referencia || !p.oracao) {
         statusMsg.style.color = '#ffa8a8';
-        statusMsg.textContent = 'Preencha a data, a oração e ao menos um horário.';
+        statusMsg.textContent = 'Preencha a data e o texto da oração.';
         return;
       }
 
@@ -416,6 +417,7 @@
             campanha_id: null,
             data_referencia: p.data_referencia,
             dia_rotulo: p.dia_rotulo,
+            etapa_rotulo: p.etapa_rotulo || null,
             tema_dia: p.tema_dia,
             referencia_biblica: p.referencia_biblica,
             texto_biblico: p.texto_biblico || null,
@@ -430,7 +432,7 @@
         }
 
         statusMsg.style.color = '#8ce99a';
-        statusMsg.textContent = `Publicado com sucesso (${p.horarios.join(', ')}) para ${p.data_referencia}!`;
+        statusMsg.textContent = `Publicado com sucesso para ${p.data_referencia} (padrão: ${p.horarios.join(', ')})!`;
       } catch (err) {
         statusMsg.style.color = '#ffa8a8';
         statusMsg.textContent = `Erro ao salvar: ${err.message}`;
